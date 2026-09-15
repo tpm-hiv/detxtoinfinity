@@ -1076,6 +1076,152 @@
         }
 
         /* Format options */
+        /* Says in words what the frame rate settings do to the timecodes.
+           The dropdowns alone read as a conversion even when nothing is
+           converted - that is what confused people in the demo. */
+        .fps-summary {
+            display: none;
+            flex-basis: 100%;
+            margin: 0;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-subtle);
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .fps-summary.visible {
+            display: block;
+        }
+
+        .fps-summary b {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .fps-summary code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--accent-glow);
+            white-space: nowrap;
+        }
+
+        .fps-summary .fps-warn {
+            display: block;
+            margin-top: 6px;
+            color: #fbbf24;
+        }
+
+        .fps-summary.is-converting {
+            color: var(--text-primary);
+        }
+
+        /* Asked when a DETX is dropped while another one is open */
+        .load-dialog {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(5, 5, 10, 0.72);
+            backdrop-filter: blur(4px);
+        }
+
+        .load-dialog.visible {
+            display: flex;
+        }
+
+        .load-dialog-card {
+            width: 100%;
+            max-width: 500px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-active);
+            border-radius: 20px;
+            padding: 26px 26px 22px;
+            box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.6);
+        }
+
+        .load-dialog-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+        }
+
+        .load-dialog-text {
+            font-size: 14px;
+            line-height: 1.65;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .load-dialog-note {
+            font-size: 12.5px;
+            line-height: 1.5;
+            color: var(--text-muted);
+            margin-bottom: 22px;
+        }
+
+        .load-dialog-file {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            color: var(--accent-glow);
+            word-break: break-all;
+        }
+
+        .load-dialog-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .load-btn {
+            font: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 10px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--border-active);
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+        }
+
+        .load-btn:hover {
+            border-color: var(--accent-glow);
+        }
+
+        .load-btn:focus-visible {
+            outline: 2px solid var(--accent-glow);
+            outline-offset: 2px;
+        }
+
+        .load-btn-primary {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+            color: #fff;
+        }
+
+        .load-btn-primary:hover {
+            background: var(--accent-subtle);
+        }
+
+        .load-btn-ghost {
+            margin-right: auto;
+            background: transparent;
+            border-color: transparent;
+            color: var(--text-muted);
+        }
+
+        .load-btn-ghost:hover {
+            color: var(--text-secondary);
+            border-color: var(--border-subtle);
+        }
+
         .format-options {
             display: none;
             flex-wrap: wrap;
@@ -1631,6 +1777,8 @@
                         <li>Frame rate read from the file's timecodes when you load it</li>
                         <li>Role sex written as F / M / N in the dubbing scripts</li>
                     <li>Programme poster and title looked up from the filename when you drop a file</li>
+                    <li>Convert timecodes to another frame rate, keeping duration or as a speed change</li>
+                    <li>Dropping a second file asks whether to replace the current one or open it in a new tab</li>
                     </ul>
                 </div>
             </details>
@@ -1704,6 +1852,22 @@
                 </div>
             </div>
             </div>
+            </div>
+
+            <div class="load-dialog" id="loadDialog">
+                <div class="load-dialog-card" role="dialog" aria-modal="true" aria-labelledby="loadDialogTitle">
+                    <h2 class="load-dialog-title" id="loadDialogTitle">A transcript is already open</h2>
+                    <p class="load-dialog-text">
+                        <span class="load-dialog-file" id="loadDialogCurrent"></span> is on screen.
+                        Where should <span class="load-dialog-file" id="loadDialogNext"></span> open?
+                    </p>
+                    <p class="load-dialog-note">Replacing clears the current role selection and search.</p>
+                    <div class="load-dialog-actions">
+                        <button type="button" class="load-btn load-btn-ghost" id="loadCancel">Cancel</button>
+                        <button type="button" class="load-btn" id="loadNewTab">Open in a new tab</button>
+                        <button type="button" class="load-btn load-btn-primary" id="loadReplace">Replace current</button>
+                    </div>
+                </div>
             </div>
 
             <div class="roles-section" id="rolesSection">
@@ -1803,7 +1967,7 @@
                 <div class="export-scope" id="exportScope"></div>
                 <div class="format-options" id="formatOptions">
                     <div class="opt" id="optFps">
-                        <label class="opt-label" for="fpsSelect">Frame rate<span class="opt-hint" id="fpsHint"></span></label>
+                        <label class="opt-label" for="fpsSelect">Source frame rate<span class="opt-hint" id="fpsHint"></span></label>
                         <select id="fpsSelect">
                             <option value="23.976">23.976 fps</option>
                             <option value="24" selected>24 fps</option>
@@ -1811,6 +1975,25 @@
                             <option value="29.97">29.97 fps (NDF)</option>
                             <option value="29.97df">29.97 fps (DF)</option>
                             <option value="30">30 fps</option>
+                        </select>
+                    </div>
+                    <div class="opt" id="optOutFps">
+                        <label class="opt-label" for="outFpsSelect">Convert to</label>
+                        <select id="outFpsSelect">
+                            <option value="same" selected>No conversion</option>
+                            <option value="23.976">23.976 fps</option>
+                            <option value="24">24 fps</option>
+                            <option value="25">25 fps</option>
+                            <option value="29.97">29.97 fps (NDF)</option>
+                            <option value="29.97df">29.97 fps (DF)</option>
+                            <option value="30">30 fps</option>
+                        </select>
+                    </div>
+                    <div class="opt" id="optConvMode">
+                        <label class="opt-label" for="convModeSelect">Conversion</label>
+                        <select id="convModeSelect">
+                            <option value="duration" selected>Keep duration</option>
+                            <option value="speed">Speed change</option>
                         </select>
                     </div>
                     <div class="opt" id="optOffset">
@@ -1837,6 +2020,7 @@
                         <input type="checkbox" id="namesCheck">
                         <span class="opt-label">Prefix character names</span>
                     </label>
+                    <p class="fps-summary" id="fpsSummary" aria-live="polite"></p>
                 </div>
             </div>
 
@@ -2904,6 +3088,146 @@
             hint.classList.toggle('warn', manual);
         }
 
+        // ------------------------------------------------------------
+        // Frame rate conversion
+        // ------------------------------------------------------------
+        // Timecodes are measured from the programme's first hour, so a show
+        // that starts at 01:00:00:00 still starts there after conversion.
+        //   keep duration - the picture runs the same length; each timecode
+        //                   lands at the same real time, re-counted in frames
+        //                   at the new rate (a standards conversion).
+        //   speed change  - frame for frame; the programme plays faster or
+        //                   slower, e.g. 24 -> 25 PAL speed-up is 4% shorter.
+        const RATE_NAMES = {
+            '23.976': '23.976 fps', '24': '24 fps', '25': '25 fps',
+            '29.97': '29.97 fps NDF', '29.97df': '29.97 fps DF', '30': '30 fps'
+        };
+
+        function programmeAnchorHour(data) {
+            const first = data ? data.lines.find(l => parseTimecode(l.tcIn)) : null;
+            return first ? parseTimecode(first.tcIn).h : 0;
+        }
+
+        function conversionFor(opts) {
+            if (!opts.outFps || opts.outFps === 'same' || opts.outFps === opts.fps) return null;
+            const from = FRAME_RATES[opts.fps];
+            const to = FRAME_RATES[opts.outFps];
+            if (!from || !to) return null;
+            return {
+                from, to,
+                fromKey: opts.fps,
+                toKey: opts.outFps,
+                mode: opts.convMode === 'speed' ? 'speed' : 'duration'
+            };
+        }
+
+        // Playback speed of the converted programme relative to the source
+        function speedRatio(conv) {
+            return (conv.to.nominal / conv.to.factor) / (conv.from.nominal / conv.from.factor);
+        }
+
+        function convertTimecode(tc, conv, anchorHour) {
+            const frames = tcToFrames(tc, conv.from);
+            if (frames === null) return tc;
+            const anchor = padNum(anchorHour, 2) + ':00:00:00';
+            const elapsed = frames - tcToFrames(anchor, conv.from);
+            const outElapsed = conv.mode === 'speed'
+                ? elapsed
+                : Math.round(elapsed * speedRatio(conv));
+            return framesToTc(tcToFrames(anchor, conv.to) + outElapsed, conv.to);
+        }
+
+        // The data and options every export and preview is built from. When a
+        // conversion is set, the timecodes are rewritten here once and the
+        // builders simply work at the output rate - no builder knows about it.
+        function convertForExport(data, opts, anchorHour) {
+            const conv = conversionFor(opts);
+            if (!data || !conv) return { data, opts };
+            return {
+                data: {
+                    ...data,
+                    lines: data.lines.map(line => ({
+                        ...line,
+                        tcIn: line.tcIn ? convertTimecode(line.tcIn, conv, anchorHour) : line.tcIn,
+                        tcOut: line.tcOut ? convertTimecode(line.tcOut, conv, anchorHour) : line.tcOut
+                    }))
+                },
+                opts: { ...opts, fps: conv.toKey }
+            };
+        }
+
+        function describeFrameRates(data, opts) {
+            const source = '<b>' + RATE_NAMES[opts.fps] + '</b>';
+            const conv = conversionFor(opts);
+
+            if (!conv) {
+                if (opts.outFps && opts.outFps === opts.fps) {
+                    return { converting: false, html: 'Same rate as the source \u2014 nothing to convert.' };
+                }
+                return {
+                    converting: false,
+                    html: 'Timecodes are exported exactly as they are in the DETX, at ' + source + '. ' +
+                          'The source rate only tells the app how to read them \u2014 choose ' +
+                          '<b>Convert to</b> to retime them.'
+                };
+            }
+
+            const target = '<b>' + RATE_NAMES[conv.toKey] + '</b>';
+            const anchorHour = programmeAnchorHour(data);
+            const sample = data ? data.lines.filter(l => parseTimecode(l.tcIn)).pop() : null;
+            const example = sample
+                ? ' Last line: <code>' + escapeHtml(sample.tcIn) + '</code> \u2192 <code>' +
+                  escapeHtml(convertTimecode(sample.tcIn, conv, anchorHour)) + '</code>.'
+                : '';
+
+            let html;
+            if (conv.mode === 'duration') {
+                html = 'Every timecode is retimed from ' + source + ' to ' + target +
+                       ', keeping the real duration \u2014 the programme runs the same length.' + example;
+            } else {
+                const ratio = speedRatio(conv);
+                const pct = Math.abs(ratio - 1) * 100;
+                const pctText = pct < 0.5 ? pct.toFixed(2) : pct.toFixed(1);
+                html = 'Every timecode is retimed from ' + source + ' to ' + target +
+                       ' frame for frame \u2014 the programme plays ' + pctText + '% ' +
+                       (ratio > 1 ? 'faster and ends earlier' : 'slower and ends later') + '.' + example;
+                if (pct > 5) {
+                    html += '<span class="fps-warn">That is a large speed change. Speed changes are ' +
+                            'normally between 23.976, 24 and 25 fps \u2014 for a standards conversion, ' +
+                            'choose Keep duration.</span>';
+                }
+            }
+            html += ' The transcript above keeps the DETX timecodes; the preview and exports use the converted ones.';
+            return { converting: true, html };
+        }
+
+        // Keeps the conversion controls and the explanation in step with the
+        // current settings
+        function updateFrameRateUI() {
+            const opts = currentOptions();
+            const ratesShown = document.getElementById('optFps').classList.contains('visible');
+            const converting = !!conversionFor(opts);
+
+            document.getElementById('optConvMode').classList.toggle('visible', ratesShown && converting);
+
+            const summary = document.getElementById('fpsSummary');
+            if (!ratesShown || !parsedData) {
+                summary.classList.remove('visible');
+                return;
+            }
+            const text = describeFrameRates(parsedData, opts);
+            summary.innerHTML = text.html;
+            summary.classList.toggle('is-converting', text.converting);
+            summary.classList.add('visible');
+        }
+
+        // e.g. _25fps, _2997DFfps - a converted file must not pass for the source
+        function conversionSuffix() {
+            const conv = conversionFor(currentOptions());
+            if (!conv) return '';
+            return '_' + conv.toKey.replace('.', '').replace('df', 'DF') + 'fps';
+        }
+
         // Lines that actually carry dialogue
         function exportableLines(data) {
             return data.lines.filter(l => (l.original || '').trim().length > 0 && parseTimecode(l.tcIn));
@@ -3454,6 +3778,8 @@
         function currentOptions() {
             return {
                 fps: document.getElementById('fpsSelect').value,
+                outFps: document.getElementById('outFpsSelect').value,
+                convMode: document.getElementById('convModeSelect').value,
                 offset: document.getElementById('offsetSelect').value,
                 lang: document.getElementById('langInput').value,
                 names: document.getElementById('namesCheck').checked,
@@ -3464,6 +3790,15 @@
         // The programme narrowed to the selected roles (everything when none
         // are selected). Every builder works off this, so role filtering is
         // uniform across all six formats.
+        // What every export and preview is built from: the selected roles,
+        // with timecodes converted when a conversion is set. The anchor hour
+        // comes from the whole programme, so a single role's export carries
+        // exactly the timecodes it has in the full export.
+        function exportInput() {
+            return convertForExport(scopedData(parsedData), currentOptions(),
+                                    programmeAnchorHour(parsedData));
+        }
+
         function scopedData(data) {
             if (!data || selectedRoles.size === 0) return data;
             const roles = {};
@@ -3501,12 +3836,11 @@
                 else if (picked.length < allRoleNames(parsedData).length) scope = '_' + picked.length + 'roles';
             }
 
-            return base + scope + (info.suffix || '') + '.' + info.ext;
+            return base + scope + conversionSuffix() + (info.suffix || '') + '.' + info.ext;
         }
 
         function buildTextExport(format) {
-            const opts = currentOptions();
-            const data = scopedData(parsedData);
+            const { data, opts } = exportInput();
             if (format === 'srt') return buildSRT(data, opts);
             if (format === 'ttml-ez') return buildTTMLEZ(data, opts, currentFileName);
             if (format === 'ttml-yd') return buildTTMLYoudub(data, opts, currentFileName);
@@ -3529,7 +3863,8 @@
 
         function runExport(format) {
             if (format === 'xlsx') {
-                const wb = convertToXLSX(scopedData(parsedData), currentFileName, currentOptions());
+                const input = exportInput();
+                const wb = convertToXLSX(input.data, currentFileName, input.opts);
                 XLSX.writeFile(wb, outputName('xlsx'));
                 return;
             }
@@ -3542,7 +3877,7 @@
 
         // Handle file selection
         function handleFile(file) {
-            if (!file.name.endsWith('.detx')) {
+            if (!/\.detx$/i.test(file.name)) {
                 alert('Please select a .detx file');
                 return;
             }
@@ -3576,6 +3911,8 @@
                         `Supports CharactR / Cappella DETX${gen ? ' (' + gen + ')' : ''} files • Exports XLSX, RTF, DOC, TTML & SRT`;
                     
                     applyDetectedFrameRate(parsedData);
+                    document.getElementById('outFpsSelect').value = 'same';
+                    document.getElementById('convModeSelect').value = 'duration';
                     showProgramInfo(file.name);
                     generateRolesList(parsedData);
                     generatePreview(parsedData);
@@ -3602,6 +3939,10 @@
             document.getElementById('searchCount').classList.remove('visible', 'empty');
             document.getElementById('fpsHint').classList.remove('visible', 'warn');
             detectedFps = null;
+            document.getElementById('outFpsSelect').value = 'same';
+            document.getElementById('convModeSelect').value = 'duration';
+            document.getElementById('optConvMode').classList.remove('visible');
+            document.getElementById('fpsSummary').classList.remove('visible');
             fileInput.value = '';
             fileInfo.classList.remove('visible');
             summaryCol.classList.remove('visible');
@@ -3632,13 +3973,211 @@
             dropZone.classList.remove('drag-over');
         });
 
+        // ------------------------------------------------------------
+        // A second file: replace the one on screen, or open it in a tab
+        // ------------------------------------------------------------
+        let pendingFile = null;
+        let pendingText = null;   // the file's text, read as soon as the dialog opens
+
+        function readFileText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error);
+                reader.readAsText(file);
+            });
+        }
+
+        function requestFile(file) {
+            if (!/\.detx$/i.test(file.name)) {
+                alert('Please select a .detx file');
+                return;
+            }
+            if (!parsedData) {
+                handleFile(file);
+                return;
+            }
+            pendingFile = file;
+            pendingText = readFileText(file);
+            document.getElementById('loadDialogCurrent').textContent = currentFileName;
+            document.getElementById('loadDialogNext').textContent = file.name;
+            document.getElementById('loadDialog').classList.add('visible');
+            document.getElementById('loadReplace').focus();
+        }
+
+        function closeLoadDialog() {
+            pendingFile = null;
+            pendingText = null;
+            fileInput.value = '';   // so picking the same file again still fires
+            document.getElementById('loadDialog').classList.remove('visible');
+        }
+
+        // The new tab is this same page, opened with a one-time token in its
+        // address. The file travels two ways and the tab takes whichever
+        // arrives first:
+        //   localStorage - keyed by the token. Needs no link between the two
+        //                  tabs, so it works even where the browser does not
+        //                  give the new tab a window.opener.
+        //   postMessage  - for a file too big for storage, or storage turned
+        //                  off: the tab asks its opener, which answers.
+        const HANDOFF_KEY = 'detx-handoff:';
+        // Chrome reports location.origin as "file://" for a local page, but a
+        // message must target the page's real origin, which is opaque - with a
+        // mismatch the browser drops the message without a word. That is what
+        // left new tabs empty. The token and the source check protect instead.
+        const HANDOFF_TARGET = (location.protocol === 'file:' || location.origin === 'null')
+            ? '*' : location.origin;
+        const pendingHandoffs = new Map();
+
+        function storeHandoff(token, name, text) {
+            try {
+                localStorage.setItem(HANDOFF_KEY + token, JSON.stringify({ name, text, at: Date.now() }));
+            } catch (error) {
+                // quota exceeded or storage disabled - postMessage still carries it
+            }
+        }
+
+        // A handoff nobody collected (tab closed before it loaded) must not
+        // sit in storage for good
+        function sweepHandoffs() {
+            try {
+                for (let i = localStorage.length - 1; i >= 0; i--) {
+                    const key = localStorage.key(i);
+                    if (!key || key.indexOf(HANDOFF_KEY) !== 0) continue;
+                    let at = 0;
+                    try { at = JSON.parse(localStorage.getItem(key)).at || 0; } catch (error) { /* unreadable */ }
+                    if (Date.now() - at > 60000) localStorage.removeItem(key);
+                }
+            } catch (error) {
+                // storage unavailable
+            }
+        }
+
+        function openFileInNewTab(file, textPromise) {
+            const token = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            // Opened right away, inside the click. Waiting for the file to be
+            // read first would get the tab blocked as an unrequested pop-up.
+            const win = window.open(location.href.split('#')[0] + '#handoff=' + token, '_blank');
+            if (!win) {
+                alert('The file opens in a new tab - please allow pop-ups for this page.');
+                return;
+            }
+            (textPromise || readFileText(file)).then(text => {
+                storeHandoff(token, file.name, text);
+                pendingHandoffs.set(token, { win, name: file.name, text });
+                setTimeout(() => pendingHandoffs.delete(token), 60000);
+            }).catch(error => {
+                console.error('Could not read', file.name, error);
+                alert('Could not read ' + file.name + '.');
+            });
+        }
+
+        window.addEventListener('message', (e) => {
+            const msg = e.data;
+            if (!msg || msg.type !== 'detx-handoff-ready') return;
+            const entry = pendingHandoffs.get(msg.token);
+            if (!entry || e.source !== entry.win) return;
+            pendingHandoffs.delete(msg.token);
+            entry.win.postMessage({ type: 'detx-handoff-file', token: msg.token,
+                                    name: entry.name, text: entry.text }, HANDOFF_TARGET);
+        });
+
+        function receiveHandoff() {
+            const m = location.hash.match(/^#handoff=([a-z0-9]+)$/i);
+            if (!m) return;
+            const token = m[1];
+            const key = HANDOFF_KEY + token;
+            const opener = window.opener;
+            // a reload should not wait again for a file already delivered
+            try { history.replaceState(null, '', location.href.split('#')[0]); } catch (error) { /* file:// may refuse */ }
+
+            let done = false;
+            let tries = 0;
+            let timer = null;
+
+            const deliver = (name, text) => {
+                if (done) return;
+                done = true;
+                clearInterval(timer);
+                window.removeEventListener('storage', onStorage);
+                try { localStorage.removeItem(key); } catch (error) { /* storage unavailable */ }
+                handleFile(new File([text], name, { type: 'application/xml' }));
+            };
+
+            const fromStorage = () => {
+                try {
+                    const raw = localStorage.getItem(key);
+                    if (raw) {
+                        const saved = JSON.parse(raw);
+                        deliver(saved.name, saved.text);
+                    }
+                } catch (error) {
+                    // storage unavailable - wait for the message instead
+                }
+            };
+
+            const ping = () => {
+                if (!opener || opener.closed) return;
+                try { opener.postMessage({ type: 'detx-handoff-ready', token }, HANDOFF_TARGET); } catch (error) { /* opener gone */ }
+            };
+
+            const onStorage = (e) => { if (e.key === key && e.newValue) fromStorage(); };
+            window.addEventListener('storage', onStorage);
+
+            window.addEventListener('message', (e) => {
+                const msg = e.data;
+                if (!msg || msg.type !== 'detx-handoff-file' || msg.token !== token) return;
+                if (opener && e.source !== opener) return;
+                deliver(msg.name, msg.text);
+            });
+
+            timer = setInterval(() => {
+                if (done) return;
+                if (++tries > 60) {   // ~15 s: say so rather than sit empty
+                    clearInterval(timer);
+                    alert('The file could not be passed to this tab. Drop it here to open it.');
+                    return;
+                }
+                fromStorage();
+                ping();
+            }, 250);
+
+            fromStorage();
+            ping();
+        }
+
+        document.getElementById('loadReplace').addEventListener('click', () => {
+            const file = pendingFile;
+            closeLoadDialog();
+            if (file) handleFile(file);
+        });
+
+        document.getElementById('loadNewTab').addEventListener('click', () => {
+            const file = pendingFile;
+            const text = pendingText;
+            closeLoadDialog();
+            if (file) openFileInNewTab(file, text);
+        });
+
+        document.getElementById('loadCancel').addEventListener('click', closeLoadDialog);
+
+        document.getElementById('loadDialog').addEventListener('click', (e) => {
+            if (e.target.id === 'loadDialog') closeLoadDialog();   // backdrop
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.getElementById('loadDialog').classList.contains('visible')) {
+                closeLoadDialog();
+            }
+        });
+
         dropZone.addEventListener('drop', (e) => {
             e.preventDefault();
             dropZone.classList.remove('drag-over');
             
             const files = e.dataTransfer.files;
             if (files.length > 0) {
-                handleFile(files[0]);
+                requestFile(files[0]);
             }
         });
 
@@ -3648,7 +4187,7 @@
 
         fileInput.addEventListener('change', (e) => {
             if (e.target.files.length > 0) {
-                handleFile(e.target.files[0]);
+                requestFile(e.target.files[0]);
             }
         });
 
@@ -4062,13 +4601,13 @@
 
         function buildPreviewDocument() {
             if (currentFormat === 'xlsx') {
+                const input = exportInput();
                 return buildSheetPreviewHTML(
-                    buildWorkbookSpecs(scopedData(parsedData), currentFileName, currentOptions()),
+                    buildWorkbookSpecs(input.data, currentFileName, input.opts),
                     currentFileName);
             }
             if (currentFormat === 'doc' || currentFormat === 'rtf') {
-                const opts = currentOptions();
-                const data = scopedData(parsedData);
+                const { data, opts } = exportInput();
                 const source = currentFormat === 'doc'
                     ? buildDOC(data, opts, currentFileName)
                     : buildRTF(data, opts, currentFileName);
@@ -4135,12 +4674,12 @@
         let currentFormat = 'xlsx';
 
         const FORMAT_OPTIONS_SHOWN = {
-            xlsx:      ['optSheets'],
-            rtf:       ['optFps'],
-            doc:       ['optFps'],
-            'ttml-ez': ['optFps', 'optLang', 'optNames'],
-            'ttml-yd': ['optFps', 'optLang'],
-            srt:       ['optFps', 'optOffset', 'optNames']
+            xlsx:      ['optFps', 'optOutFps', 'optSheets'],
+            rtf:       ['optFps', 'optOutFps'],
+            doc:       ['optFps', 'optOutFps'],
+            'ttml-ez': ['optFps', 'optOutFps', 'optLang', 'optNames'],
+            'ttml-yd': ['optFps', 'optOutFps', 'optLang'],
+            srt:       ['optFps', 'optOutFps', 'optOffset', 'optNames']
         };
 
         function applyFormat(format) {
@@ -4155,9 +4694,10 @@
             const roleCount = parsedData ? scopedRoleNames(parsedData).length : 0;
             const shown = FORMAT_OPTIONS_SHOWN[format].filter(id => id !== 'optSheets' || roleCount > 1);
 
-            ['optFps', 'optOffset', 'optLang', 'optNames', 'optSheets'].forEach(id => {
+            ['optFps', 'optOutFps', 'optOffset', 'optLang', 'optNames', 'optSheets'].forEach(id => {
                 document.getElementById(id).classList.toggle('visible', shown.includes(id));
             });
+            updateFrameRateUI();
             document.getElementById('formatOptions').classList.toggle('visible', shown.length > 0);
 
             document.getElementById('exportHint').textContent = info.desc;
@@ -4199,10 +4739,11 @@
             card.addEventListener('click', () => applyFormat(card.dataset.format));
         });
 
-        ['fpsSelect', 'offsetSelect', 'langInput', 'namesCheck', 'sheetsSelect'].forEach(id => {
+        ['fpsSelect', 'outFpsSelect', 'convModeSelect', 'offsetSelect', 'langInput', 'namesCheck', 'sheetsSelect'].forEach(id => {
             const control = document.getElementById(id);
             control.addEventListener('change', () => {
                 if (id === 'fpsSelect') refreshFrameRateHint();
+                if (id === 'fpsSelect' || id === 'outFpsSelect' || id === 'convModeSelect') updateFrameRateUI();
                 updateExportScope();
                 refreshInlinePreview();
             });
@@ -4224,6 +4765,8 @@
         });
 
         applyFormat('xlsx');
+        sweepHandoffs();
+        receiveHandoff();
 
 
         // Prevent default drag behaviors on document
