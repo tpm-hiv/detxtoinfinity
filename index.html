@@ -2087,6 +2087,48 @@
             return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
         }
 
+        // Cappella writes a loop as one <line> holding several phrases, split by
+        // `neutral` lipsync marks, each with its own timecode. Those phrases are
+        // the lines (the lignage) of the script, so each one is exported on its
+        // own - merging them into a single paragraph loses most of the count.
+        // Files without neutral marks (CharactR) come out exactly as before:
+        // one line, TC in from the first in_ mark, TC out from the last out_.
+        function lineSegments(line) {
+            const segments = [];
+            let parts = [];
+            let tcIn = '';
+            let tcOut = '';
+
+            const close = (end) => {
+                const original = parts.join(' ').trim();
+                parts = [];
+                if (original) segments.push({ tcIn, tcOut: end, original });
+            };
+
+            Array.from(line.children).forEach(child => {
+                if (child.tagName === 'text') {
+                    const text = (child.textContent || '').trim();
+                    if (text) parts.push(text);   // a blank <text> is a pause, not a phrase
+                    return;
+                }
+                if (child.tagName !== 'lipsync') return;
+                const type = child.getAttribute('type') || '';
+                const tc = child.getAttribute('timecode') || '';
+                if (type === 'neutral') {
+                    close(tc);
+                    tcIn = tc;
+                } else if (type.indexOf('in_') === 0) {
+                    if (!tcIn) tcIn = tc;
+                } else if (type.indexOf('out_') === 0) {
+                    tcOut = tc;
+                }
+            });
+            close(tcOut);
+
+            // A line with no text at all still counts as a line downstream
+            return segments.length ? segments : [{ tcIn, tcOut, original: '' }];
+        }
+
         // Parse DETX file
         // Title-case a role ID: femme_1 → Femme_1, rupy_aujla → Rupy_Aujla
         function titleCaseRoleId(id) {
@@ -2169,44 +2211,24 @@
             // Parse lines
             const lines = xmlDoc.querySelectorAll('line');
             lines.forEach(line => {
-                const lipsyncs = line.querySelectorAll('lipsync');
-                
-                // Collect ALL <text> elements and concatenate (trimmed, joined with space)
-                const textEls = line.querySelectorAll('text');
-                const combinedText = Array.from(textEls)
-                    .map(t => (t.textContent || '').trim())
-                    .filter(t => t.length > 0)
-                    .join(' ');
-                
-                // TC IN = first lipsync with in_open or in_close
-                // TC OUT = last lipsync with out_open or out_close
-                let tcIn = '';
-                let tcOut = '';
-                
-                lipsyncs.forEach(lipsync => {
-                    const type = lipsync.getAttribute('type');
-                    if (type && (type === 'in_open' || type === 'in_close') && !tcIn) {
-                        tcIn = lipsync.getAttribute('timecode');
-                    }
-                    if (type && (type === 'out_open' || type === 'out_close')) {
-                        tcOut = lipsync.getAttribute('timecode');
-                    }
-                });
-
                 // Character name: prefer roleName attr (CharactR), fall back to roles dict (Cappella)
                 const roleName = line.getAttribute('roleName');
                 const roleId = line.getAttribute('role');
                 const characterName = roleName || result.roles[roleId] || roleId || '';
+                const id = line.getAttribute('id') || '';
+                const track = line.getAttribute('track');
 
-                result.lines.push({
-                    id: line.getAttribute('id') || '',
-                    tcIn: tcIn,
-                    type: 'line',
-                    character: characterName,
-                    original: combinedText,
-                    translated: '',
-                    track: line.getAttribute('track'),
-                    tcOut: tcOut
+                lineSegments(line).forEach((segment, i, all) => {
+                    result.lines.push({
+                        id: all.length > 1 && id ? id + '-' + (i + 1) : id,
+                        tcIn: segment.tcIn,
+                        type: 'line',
+                        character: characterName,
+                        original: segment.original,
+                        translated: '',
+                        track: track,
+                        tcOut: segment.tcOut
+                    });
                 });
             });
 
